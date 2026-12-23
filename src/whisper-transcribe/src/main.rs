@@ -130,25 +130,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut state = ctx.create_state()?;
     state.full(params, &samples)?;
 
-    let n_segments = state.full_n_segments()?;
     let prefix = output_prefix_for(&args.input, args.output_prefix.as_deref());
 
     match args.format {
         Format::Txt => {
             let stdout = std::io::stdout();
             let mut out = stdout.lock();
-            for i in 0..n_segments {
-                let text = state.full_get_segment_text(i)?;
+            for segment in state.as_iter() {
+                let text = segment.to_str()?;
                 writeln!(out, "{}", text.trim())?;
             }
         }
         Format::Srt => {
             let out_path = append_extension(&prefix, "srt");
             let mut out = fs::File::create(&out_path)?;
-            for i in 0..n_segments {
-                let text = state.full_get_segment_text(i)?;
-                let t0 = state.full_get_segment_t0(i)?;
-                let t1 = state.full_get_segment_t1(i)?;
+            for (i, segment) in state.as_iter().enumerate() {
+                let text = segment.to_str()?;
+                let t0 = segment.start_timestamp();
+                let t1 = segment.end_timestamp();
                 writeln!(out, "{}", i + 1)?;
                 writeln!(
                     out,
@@ -166,10 +165,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut out = fs::File::create(&out_path)?;
             writeln!(out, "WEBVTT")?;
             writeln!(out)?;
-            for i in 0..n_segments {
-                let text = state.full_get_segment_text(i)?;
-                let t0 = state.full_get_segment_t0(i)?;
-                let t1 = state.full_get_segment_t1(i)?;
+            for segment in state.as_iter() {
+                let text = segment.to_str()?;
+                let t0 = segment.start_timestamp();
+                let t1 = segment.end_timestamp();
                 writeln!(
                     out,
                     "{} --> {}",
@@ -184,10 +183,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Format::Json => {
             let out_path = append_extension(&prefix, "json");
             let mut segments = Vec::new();
-            for i in 0..n_segments {
-                let text = state.full_get_segment_text(i)?;
-                let t0 = state.full_get_segment_t0(i)?;
-                let t1 = state.full_get_segment_t1(i)?;
+            for (i, segment) in state.as_iter().enumerate() {
+                let text = segment.to_str()?;
+                let t0 = segment.start_timestamp();
+                let t1 = segment.end_timestamp();
                 segments.push(serde_json::json!({
                     "id": i,
                     "t0_cs": t0,
